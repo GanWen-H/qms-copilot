@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>质量体系 AI 助手 — QMS Copilot</title>
+<style>
+/* ===== Reset & Base ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --primary:#2563eb;
+  --primary-light:#3b82f6;
+  --primary-dark:#1d4ed8;
+  --accent:#06b6d4;
+  --success:#10b981;
+  --warning:#f59e0b;
+  --danger:#ef4444;
+  --bg:#f1f5f9;
+  --card:#ffffff;
+  --text:#1e293b;
+  --text-secondary:#64748b;
+  --border:#e2e8f0;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+  --shadow-lg:0 10px 25px rgba(0,0,0,.1),0 4px 10px rgba(0,0,0,.06);
+  --radius:12px;
+  --radius-sm:8px;
+  --radius-lg:16px;
+  --nav-height:64px;
+  --tab-height:64px;
+}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+#app{
+  max-width:480px;
+  margin:0 auto;
+  min-height:100vh;
+  background:var(--bg);
+  position:relative;
+  padding-bottom:calc(var(--tab-height) + env(safe-area-inset-bottom, 0px));
+}
+
+/* ===== Nav Bar ===== */
+.nav-bar{
+  position:sticky;top:0;z-index:100;
+  background:var(--card);
+  border-bottom:1px solid var(--border);
+  padding:0 16px;
+  height:var(--nav-height);
+  display:flex;align-items:center;justify-content:space-between;
+  backdrop-filter:blur(20px);
+}
+.nav-title{font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px}
+.nav-title .icon{font-size:24px}
+.nav-actions{display:flex;gap:8px}
+.nav-btn{
+  width:36px;height:36px;border-radius:50%;border:1px solid var(--border);
+  background:var(--card);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all .15s;
+}
+.nav-btn:active{background:var(--bg);transform:scale(.95)}
+
+/* ===== Tab Bar ===== */
+.tab-bar{
+  position:fixed;bottom:0;left:50%;transform:translateX(-50%);
+  width:100%;max-width:480px;
+  height:calc(var(--tab-height) + env(safe-area-inset-bottom, 0px));
+  padding-bottom:env(safe-area-inset-bottom, 0px);
+  background:var(--card);
+  border-top:1px solid var(--border);
+  display:flex;z-index:100;
+  backdrop-filter:blur(20px);
+}
+.tab-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;cursor:pointer;transition:all .15s;
+  color:var(--text-secondary);font-size:10px;
+}
+.tab-item.active{color:var(--primary)}
+.tab-item .tab-icon{font-size:22px;transition:transform .2s}
+.tab-item:active .tab-icon{transform:scale(.9)}
+.tab-badge{
+  position:absolute;top:4px;right:calc(50% - 18px);
+  width:8px;height:8px;background:var(--danger);border-radius:50%;
+  display:none;
+}
+
+/* ===== Pages ===== */
+.page{display:none;padding:16px;animation:fadeIn .3s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ===== Cards ===== */
+.card{
+  background:var(--card);border-radius:var(--radius);
+  padding:16px;margin-bottom:12px;
+  box-shadow:var(--shadow);
+  transition:all .2s;
+}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.card-title{font-size:15px;font-weight:600}
+.card-subtitle{font-size:12px;color:var(--text-secondary)}
+.card-row{display:flex;gap:12px;margin-bottom:12px}
+.card-row>*{flex:1}
+
+/* ===== Stat Cards ===== */
+.stat-card{
+  background:var(--card);border-radius:var(--radius);padding:14px;
+  box-shadow:var(--shadow);text-align:center;cursor:pointer;transition:all .2s;
+}
+.stat-card:active{transform:scale(.97)}
+.stat-value{font-size:28px;font-weight:800;line-height:1.2}
+.stat-label{font-size:11px;color:var(--text-secondary);margin-top:4px}
+.stat-trend{font-size:11px;margin-top:2px}
+.stat-trend.up{color:var(--success)}
+.stat-trend.down{color:var(--danger)}
+.stat-icon{font-size:24px;margin-bottom:4px}
+
+/* ===== KPI Colors ===== */
+.kpi-green .stat-value{color:var(--success)}
+.kpi-blue .stat-value{color:var(--primary)}
+.kpi-amber .stat-value{color:var(--warning)}
+.kpi-red .stat-value{color:var(--danger)}
+
+/* ===== Alert / Banner ===== */
+.alert{
+  padding:12px 16px;border-radius:var(--radius-sm);font-size:13px;
+  display:flex;align-items:flex-start;gap:8px;margin-bottom:12px;
+}
+.alert-warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+.alert-info{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af}
+.alert-success{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
+.alert-danger{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+.alert-icon{font-size:18px;flex-shrink:0}
+
+/* ===== Timeline ===== */
+.timeline{position:relative;padding-left:20px}
+.timeline::before{content:"";position:absolute;left:7px;top:8px;bottom:8px;width:2px;background:var(--border)}
+.timeline-item{position:relative;margin-bottom:16px;padding-left:12px}
+.timeline-item::before{
+  content:"";position:absolute;left:-17px;top:6px;
+  width:10px;height:10px;border-radius:50%;
+  background:var(--primary);border:2px solid var(--card);
+}
+.timeline-item.warn::before{background:var(--warning)}
+.timeline-item.done::before{background:var(--success)}
+.timeline-item .t-time{font-size:11px;color:var(--text-secondary)}
+.timeline-item .t-title{font-size:14px;font-weight:500}
+.timeline-item .t-desc{font-size:12px;color:var(--text-secondary)}
+
+/* ===== Chat ===== */
+.chat-container{display:flex;flex-direction:column;height:calc(100vh - var(--nav-height) - var(--tab-height) - 32px)}
+.chat-messages{flex:1;overflow-y:auto;padding:8px 0;display:flex;flex-direction:column;gap:12px}
+.chat-msg{max-width:85%;padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.6;word-break:break-word}
+.chat-msg.user{align-self:flex-end;background:var(--primary);color:#fff;border-bottom-right-radius:4px}
+.chat-msg.bot{align-self:flex-start;background:var(--card);box-shadow:var(--shadow);border-bottom-left-radius:4px}
+.chat-msg.bot .bot-avatar{font-size:20px;margin-right:6px;display:inline-block;vertical-align:middle}
+.chat-typing{align-self:flex-start;padding:10px 14px;background:var(--card);border-radius:16px;display:flex;gap:4px;box-shadow:var(--shadow)}
+.chat-typing span{width:8px;height:8px;border-radius:50%;background:var(--text-secondary);animation:bounce 1.4s infinite}
+.chat-typing span:nth-child(2){animation-delay:.2s}
+.chat-typing span:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+.chat-input-wrap{
+  display:flex;gap:8px;padding:12px 0 0;
+  border-top:1px solid var(--border);margin-top:8px;
+}
+.chat-input{
+  flex:1;padding:10px 16px;border-radius:24px;border:1px solid var(--border);
+  font-size:14px;outline:none;background:var(--bg);transition:border-color .2s;
+}
+.chat-input:focus{border-color:var(--primary)}
+.chat-send{
+  width:44px;height:44px;border-radius:50%;border:none;background:var(--primary);
+  color:#fff;font-size:20px;cursor:pointer;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;transition:all .15s;
+}
+.chat-send:active{transform:scale(.9);opacity:.8}
+.chat-suggestions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.chat-chip{
+  padding:6px 14px;border-radius:20px;background:var(--card);border:1px solid var(--border);
+  font-size:12px;cursor:pointer;white-space:nowrap;transition:all .15s;
+  color:var(--text);
+}
+.chat-chip:active{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+/* ===== Search ===== */
+.search-wrap{
+  position:relative;margin-bottom:16px;
+}
+.search-wrap input{
+  width:100%;padding:10px 16px 10px 40px;border-radius:24px;border:1px solid var(--border);
+  font-size:14px;outline:none;background:var(--card);transition:border-color .2s;
+}
+.search-wrap input:focus{border-color:var(--primary)}
+.search-wrap .search-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:18px;pointer-events:none}
+
+/* ===== Knowledge Cards ===== */
+.kb-item{
+  background:var(--card);border-radius:var(--radius);padding:14px 16px;
+  margin-bottom:8px;box-shadow:var(--shadow);cursor:pointer;transition:all .15s;
+  display:flex;align-items:center;gap:12px;
+}
+.kb-item:active{background:var(--bg)}
+.kb-icon{font-size:28px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);flex-shrink:0}
+.kb-icon.iso{background:#eff6ff}
+.kb-icon.iatf{background:#fef3c7}
+.kb-icon.ohs{background:#ecfdf5}
+.kb-icon.env{background:#f0fdf4}
+.kb-info{flex:1;min-width:0}
+.kb-info .kb-name{font-size:14px;font-weight:600}
+.kb-info .kb-desc{font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb-arrow{color:var(--text-secondary);font-size:16px}
+
+/* ===== Clause Detail ===== */
+.clause-modal{
+  position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);
+  z-index:200;display:flex;align-items:flex-end;justify-content:center;
+  animation:fadeIn .2s ease;
+}
+.clause-sheet{
+  background:var(--card);width:100%;max-width:480px;max-height:80vh;
+  border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+  overflow-y:auto;padding:20px 16px;animation:slideUp .3s ease;
+}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.clause-sheet h3{font-size:18px;margin-bottom:12px}
+.clause-sheet p{font-size:14px;color:var(--text-secondary);line-height:1.8;margin-bottom:8px}
+.clause-sheet .close-btn{
+  float:right;width:32px;height:32px;border-radius:50%;border:none;
+  background:var(--bg);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+
+/* ===== Checklist ===== */
+.checklist-item{
+  display:flex;align-items:flex-start;gap:12px;padding:12px 0;
+  border-bottom:1px solid var(--border);
+}
+.checklist-item:last-child{border-bottom:none}
+.check-circle{
+  width:22px;height:22px;border-radius:50%;border:2px solid var(--border);
+  flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all .2s;margin-top:2px;
+}
+.check-circle.checked{background:var(--success);border-color:var(--success)}
+.check-circle.checked::after{content:"✓";color:#fff;font-size:12px;font-weight:700}
+.check-content{flex:1}
+.check-content .check-title{font-size:14px;font-weight:500}
+.check-content .check-clause{font-size:11px;color:var(--primary);margin-top:2px}
+.progress-bar{
+  height:6px;background:var(--border);border-radius:3px;margin-top:12px;overflow:hidden;
+}
+.progress-fill{height:100%;background:var(--success);border-radius:3px;transition:width .5s ease}
+
+/* ===== Forms ===== */
+.form-group{margin-bottom:14px}
+.form-label{font-size:13px;font-weight:600;margin-bottom:6px;display:block;color:var(--text-secondary)}
+.form-input,.form-textarea,.form-select{
+  width:100%;padding:10px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);
+  font-size:14px;font-family:inherit;outline:none;background:var(--card);transition:border-color .2s;
+}
+.form-input:focus,.form-textarea:focus,.form-select:focus{border-color:var(--primary)}
+.form-textarea{min-height:80px;resize:vertical}
+.btn{
+  padding:10px 20px;border-radius:24px;border:none;font-size:14px;font-weight:600;
+  cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px;
+}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:active{background:var(--primary-dark)}
+.btn-outline{background:transparent;color:var(--primary);border:1.5px solid var(--primary)}
+.btn-outline:active{background:var(--primary);color:#fff}
+.btn-sm{padding:6px 14px;font-size:12px}
+.btn-block{width:100%;justify-content:center}
+
+/* ===== Tags / Badges ===== */
+.tag{
+  display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:500;
+}
+.tag-open{background:#fef3c7;color:#92400e}
+.tag-progress{background:#dbeafe;color:#1e40af}
+.tag-closed{background:#dcfce7;color:#166534}
+.tag-overdue{background:#fee2e2;color:#991b1b}
+
+/* ===== NC Card ===== */
+.nc-card{
+  background:var(--card);border-radius:var(--radius);padding:14px 16px;
+  margin-bottom:8px;box-shadow:var(--shadow);border-left:3px solid var(--warning);
+}
+.nc-card.critical{border-left-color:var(--danger)}
+.nc-card.minor{border-left-color:var(--primary)}
+.nc-card .nc-id{font-size:12px;color:var(--text-secondary)}
+.nc-card .nc-title{font-size:15px;font-weight:600;margin:4px 0}
+.nc-card .nc-meta{display:flex;gap:16px;font-size:11px;color:var(--text-secondary)}
+.nc-card .nc-status{float:right}
+
+/* ===== Section Title ===== */
+.section-title{font-size:13px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px;margin:20px 0 10px}
+
+/* ===== Modal Overlay ===== */
+.modal-overlay{
+  position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);
+  z-index:200;display:flex;align-items:center;justify-content:center;
+  padding:20px;animation:fadeIn .2s ease;
+}
+.modal-dialog{
+  background:var(--card);border-radius:var(--radius-lg);padding:24px;
+  width:100%;max-width:400px;box-shadow:var(--shadow-lg);
+  animation:scaleIn .3s ease;
+}
+@keyframes scaleIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+.modal-dialog h3{margin-bottom:16px;font-size:18px}
+
+/* ===== Dashboard Specific ===== */
+.quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quick-action{
+  padding:14px;border-radius:var(--radius);background:var(--card);
+  box-shadow:var(--shadow);text-align:center;cursor:pointer;transition:all .15s;
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+}
+.quick-action:active{transform:scale(.96)}
+.quick-action .qa-icon{font-size:28px}
+.quick-action .qa-label{font-size:12px;font-weight:600}
+
+/* ===== Scrollbar ===== */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* ===== Empty State ===== */
+.empty-state{text-align:center;padding:40px 20px;color:var(--text-secondary)}
+.empty-state .empty-icon{font-size:48px;margin-bottom:12px}
+.empty-state .empty-text{font-size:14px}
+
+/* ===== Toast ===== */
+.toast{
+  position:fixed;top:80px;left:50%;transform:translateX(-50%);
+  background:#1e293b;color:#fff;padding:10px 20px;border-radius:24px;
+  font-size:13px;z-index:300;animation:toastIn .3s ease,toastOut .3s ease 2.2s forwards;
+  pointer-events:none;white-space:nowrap;
+}
+@keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(-10px)}}
+@keyframes toastOut{to{opacity:0;transform:translateX(-50%) translateY(-10px)}}
+
+@media(min-width:480px){
+  #app{border-left:1px solid var(--border);border-right:1px solid var(--border)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Nav Bar -->
+  <nav class="nav-bar">
+    <div class="nav-title"><span class="icon">🛡️</span>QMS Copilot</div>
+    <div class="nav-actions">
+      <button class="nav-btn" onclick="toggleTheme()" title="切换主题">🌓</button>
+    </div>
+  </nav>
+
+  <!-- Pages -->
+  <div class="page active" id="page-dashboard"></div>
+  <div class="page" id="page-chat"></div>
+  <div class="page" id="page-knowledge"></div>
+  <div class="page" id="page-audit"></div>
+  <div class="page" id="page-nc"></div>
+
+  <!-- Tab Bar -->
+  <nav class="tab-bar" id="tabBar">
+    <div class="tab-item active" data-page="dashboard" onclick="switchTab('dashboard')">
+      <span class="tab-icon">📊</span>仪表盘
+    </div>
+    <div class="tab-item" data-page="chat" onclick="switchTab('chat')">
+      <span class="tab-icon">💬</span>AI 问答
+    </div>
+    <div class="tab-item" data-page="knowledge" onclick="switchTab('knowledge')">
+      <span class="tab-icon">📚</span>标准库
+    </div>
+    <div class="tab-item" data-page="audit" onclick="switchTab('audit')">
+      <span class="tab-icon">✅</span>审核
+    </div>
+    <div class="tab-item" data-page="nc" onclick="switchTab('nc')">
+      <span class="tab-icon">🔍</span>NC
+    </div>
+  </nav>
+</div>
+
+<!-- Clause Detail Sheet -->
+<div class="clause-modal" id="clauseModal" style="display:none" onclick="if(event.target===this)closeClause()">
+  <div class="clause-sheet" id="clauseSheet"></div>
+</div>
+
+<!-- Modal Container -->
+<div class="modal-overlay" id="modalOverlay" style="display:none" onclick="if(event.target===this)closeModal()">
+  <div class="modal-dialog" id="modalDialog"></div>
+</div>
+
+<script>
+// ===== APP STATE =====
+const state = {
+  activeTab: 'dashboard',
+  dark: false,
+  ncList: [],
+  auditChecks: [],
+  chatHistory: [],
+};
+
+// Load from localStorage
+function loadState() {
+  try {
+    const saved = localStorage.getItem('qms_state');
+    if (saved) {
+      const s = JSON.parse(saved);
+      state.ncList = s.ncList || [];
+      state.auditChecks = s.auditChecks || [];
+      state.chatHistory = s.chatHistory || [];
+      state.dark = s.dark || false;
+    }
+  } catch(e) {}
+  if (state.dark) document.body.classList.add('dark');
+}
+function saveState() {
+  try {
+    localStorage.setItem('qms_state', JSON.stringify({
+      ncList: state.ncList,
+      auditChecks: state.auditChecks,
+      chatHistory: state.chatHistory.slice(-50), // keep last 50
+      dark: state.dark,
+    }));
+  } catch(e) {}
+}
+
+// ===== NAVIGATION =====
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll('.tab-item').forEach(el => el.classList.toggle('active', el.dataset.page === tab));
+  document.querySelectorAll('.page').forEach(el => el.classList.toggle('active', el.id === `page-${tab}`));
+  renderTab(tab);
+}
+
+function renderTab(tab) {
+  switch(tab) {
+    case 'dashboard': renderDashboard(); break;
+    case 'chat': renderChat(); break;
+    case 'knowledge': renderKnowledge(); break;
+    case 'audit': renderAudit(); break;
+    case 'nc': renderNC(); break;
+  }
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+
+// ===== THEME =====
+function toggleTheme() {
+  state.dark = !state.dark;
+  document.body.classList.toggle('dark', state.dark);
+  saveState();
+  showToast(state.dark ? '已切换暗色模式' : '已切换亮色模式');
+}
+
+// ===== MODAL =====
+function showModal(html) {
+  document.getElementById('modalDialog').innerHTML = html;
+  document.getElementById('modalOverlay').style.display = 'flex';
+}
+function closeModal() {
+  document.getElementById('modalOverlay').style.display = 'none';
+}
+
+// ===== CLAUSE DETAIL =====
+function showClause(title, content) {
+  document.getElementById('clauseSheet').innerHTML = `
+    <button class="close-btn" onclick="closeClause()">✕</button>
+    <h3>${title}</h3>
+    <p>${content}</p>
+  `;
+  document.getElementById('clauseModal').style.display = 'flex';
+}
+function closeClause() {
+  document.getElementById('clauseModal').style.display = 'none';
+}
+
+// ========================================
+// DASHBOARD
+// ========================================
+function renderDashboard() {
+  const certs = [
+    {name:'ISO 9001:2015',exp:'2027-03-15',days:calcDays('2027-03-15')},
+    {name:'IATF 16949:2016',exp:'2026-12-01',days:calcDays('2026-12-01')},
+    {name:'ISO 14001:2015',exp:'2027-08-20',days:calcDays('2027-08-20')},
+  ];
+  const warnCerts = certs.filter(c => c.days <= 180);
+
+  const openNC = state.ncList.filter(n => n.status !== 'closed').length;
+  const overdueNC = state.ncList.filter(n => n.status === 'open' && calcDays(n.dueDate) < 0).length;
+
+  const html = `
+    <div class="section-title">📈 质量体系概览</div>
+    <div class="card-row">
+      <div class="stat-card kpi-green" onclick="switchTab('audit')">
+        <div class="stat-icon">📋</div>
+        <div class="stat-value">${state.auditChecks.filter(c=>c.done).length}/${state.auditChecks.length}</div>
+        <div class="stat-label">审核项完成</div>
+      </div>
+      <div class="stat-card ${overdueNC > 0 ? 'kpi-red' : 'kpi-blue'}" onclick="switchTab('nc')">
+        <div class="stat-icon">⚠️</div>
+        <div class="stat-value">${openNC}</div>
+        <div class="stat-label">待关闭 NC</div>
+        ${overdueNC > 0 ? `<div class="stat-trend down">${overdueNC} 项超期</div>` : ''}
+      </div>
+    </div>
+    <div class="card-row">
+      <div class="stat-card kpi-blue">
+        <div class="stat-icon">📅</div>
+        <div class="stat-value">${certs.length}</div>
+        <div class="stat-label">有效证书</div>
+      </div>
+      <div class="stat-card kpi-amber">
+        <div class="stat-icon">🔄</div>
+        <div class="stat-value">3</div>
+        <div class="stat-label">本月审核任务</div>
+      </div>
+    </div>
+
+    ${warnCerts.length > 0 ? `
+    <div class="alert alert-warn">
+      <span class="alert-icon">⚠️</span>
+      <div>以下证书将在 180 天内到期：${warnCerts.map(c=>`<b>${c.name}</b> (${c.exp})`).join('、')}</div>
+    </div>` : ''}
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🗓️ 近期质量活动</span>
+      </div>
+      <div class="timeline">
+        <div class="timeline-item warn">
+          <div class="t-time">2026-08-15</div>
+          <div class="t-title">IATF 16949 监督审核</div>
+          <div class="t-desc">SGS 审核组，2天远程+现场</div>
+        </div>
+        <div class="timeline-item">
+          <div class="t-time">2026-08-28</div>
+          <div class="t-title">内部审核 — 制造过程</div>
+          <div class="t-desc">焊接 & 装配车间</div>
+        </div>
+        <div class="timeline-item done">
+          <div class="t-time">2026-07-22</div>
+          <div class="t-title">管理评审会议 ✓</div>
+          <div class="t-desc">Q2 质量目标达成率 94.2%</div>
+        </div>
+        <div class="timeline-item done">
+          <div class="t-time">2026-07-10</div>
+          <div class="t-title">供应商质量审核 ✓</div>
+          <div class="t-desc">3家关键供应商，通过率 100%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">⚡ 快捷操作</div>
+    <div class="quick-actions">
+      <div class="quick-action" onclick="switchTab('chat')">
+        <span class="qa-icon">💡</span>
+        <span class="qa-label">咨询标准条款</span>
+      </div>
+      <div class="quick-action" onclick="switchTab('nc');setTimeout(()=>showNCForm(),300)">
+        <span class="qa-icon">📝</span>
+        <span class="qa-label">记录不符合项</span>
+      </div>
+      <div class="quick-action" onclick="switchTab('audit')">
+        <span class="qa-icon">🔍</span>
+        <span class="qa-label">内审检查表</span>
+      </div>
+      <div class="quick-action" onclick="switchTab('knowledge')">
+        <span class="qa-icon">📖</span>
+        <span class="qa-label">查阅标准库</span>
+      </div>
+    </div>
+  `;
+  document.getElementById('page-dashboard').innerHTML = html;
+}
+
+function calcDays(dateStr) {
+  return Math.ceil((new Date(dateStr) - new Date()) / (1000*60*60*24));
+}
+
+// ========================================
+// AI CHAT
+// ========================================
+const knowledgeBase = {
+  'iso 9001': {
+    intro: 'ISO 9001:2015 是国际标准化组织(ISO)发布的质量管理体系标准，基于七项质量管理原则，采用 PDCA 循环和过程方法。',
+    clauses: {
+      '4': '组织环境：理解组织及其环境、相关方需求、确定QMS范围及过程。',
+      '5': '领导作用：最高管理者应展现领导力和承诺，制定质量方针，分配职责与权限。',
+      '6': '策划：应对风险和机遇，制定质量目标及其实现计划，策划变更管理。',
+      '7': '支持：资源管理、人员能力、意识、沟通和成文信息控制。',
+      '8': '运行：运行策划与控制，产品和服务要求的确定、设计、外部供方管理、生产和服务提供。',
+      '9': '绩效评价：监视测量分析评价、内部审核、管理评审。',
+      '10': '改进：不合格与纠正措施、持续改进。',
+    }
+  },
+  'iatf': {
+    intro: 'IATF 16949:2016 是汽车行业质量管理体系标准，在 ISO 9001 基础上增加汽车行业特殊要求，由 IATF（国际汽车工作组）制定。',
+    extras: [
+      '产品安全：需建立产品安全相关的成文过程，包括识别、控制、追溯。',
+      '嵌入式软件：如产品含嵌入式软件，需评估软件开发能力（含 ASPICE/CMMI）。',
+      '临时变更（旁路）：生产过程临时变更需评估风险、设定恢复期限。',
+      '全尺寸测量与功能试验：按控制计划规定频次对产品进行全尺寸测量。',
+    ]
+  },
+  '8d': {
+    intro: '8D（8 Disciplines）问题解决法是汽车行业常用的系统性问题解决方法：',
+    steps: [
+      'D1：组建团队 — 选择具备相关知识和经验的人员。',
+      'D2：描述问题 — 用 5W2H 清晰定义问题。',
+      'D3：临时遏制 — 保护客户不受问题影响。',
+      'D4：根本原因分析 — 使用鱼骨图、5Why 等工具找到根因和逃逸点。',
+      'D5：永久纠正措施 — 选择和验证永久性纠正方案。',
+      'D6：实施与验证 — 落实措施并验证效果。',
+      'D7：预防再发生 — 更新FMEA、控制计划、作业指导书。',
+      'D8：团队认可 — 总结并肯定团队贡献。',
+    ]
+  },
+  'fmea': {
+    intro: 'FMEA（Failure Mode and Effects Analysis）失效模式与影响分析。AIAG-VDA 新版采用七步法：',
+    steps: [
+      '步骤1：策划与准备 — 定义范围、组建团队、确定分析边界。',
+      '步骤2：结构分析 — 识别系统/子系统/组件/零件层级关系。',
+      '步骤3：功能分析 — 描述各层级功能、功能要求和功能关系。',
+      '步骤4：失效分析 — 识别失效模式、失效影响和失效原因。',
+      '步骤5：风险分析 — 分配预防/探测控制，评价严重度(S)、频度(O)、探测度(D)。',
+      '步骤6：优化 — 确定降低风险措施，重新评估SOD并计算AP（措施优先级）。',
+      '步骤7：结果文件化 — 形成FMEA报告，纳入经验教训库。',
+    ]
+  },
+  'spc': {
+    intro: 'SPC（Statistical Process Control）统计过程控制，通过控制图监控过程稳定性和能力。',
+    tools: [
+      'Xbar-R 控制图：适用于子组数据的过程均值与极差监控。',
+      'P 图：不合格品率控制图，适用于计数型数据。',
+      'Cpk/Ppk：过程能力指数，Cpk≥1.33 为一般要求，≥1.67 为优秀。',
+      'MSA（测量系统分析）：确保测量系统 GR&R≤10%（可接受），≤30%（有条件接受）。',
+    ]
+  },
+  'apqp': {
+    intro: 'APQP（Advanced Product Quality Planning）先期产品质量策划，AIAG 定义的五个阶段：',
+    phases: [
+      '阶段1：计划和确定项目 — 识别客户需求、制定项目计划。',
+      '阶段2：产品设计和开发 — 完成DFMEA、设计验证计划。',
+      '阶段3：过程设计和开发 — PFMEA、控制计划、过程流程图。',
+      '阶段4：产品和过程确认 — 试生产、PPAP提交、MSA/SPC研究。',
+      '阶段5：反馈评定和纠正措施 — 量产后的持续改进。',
+    ]
+  },
+  'ppap': {
+    intro: 'PPAP（Production Part Approval Process）生产件批准程序，包含18项提交要素：',
+    elements: '设计记录、工程变更文件、DFMEA、过程流程图、PFMEA、控制计划、MSA结果、尺寸结果、材料性能结果、初始过程能力研究、实验室资质、外观批准报告（AAR）、散装材料检查表、样品产品、标准样品、检查辅具、顾客特殊要求、零件提交保证书（PSW）。通常要求提交等级3（默认等级）。'
+  },
+  'vda 6.3': {
+    intro: 'VDA 6.3 是德国汽车工业协会发布的过程审核标准，评估产品实现过程的质量能力。P2-P7 共7个过程要素，58个提问项，采用红黄绿灯评分（≥90%绿灯为A级）。',
+    elements: 'P2 项目管理 → P3 产品和过程开发策划 → P4 产品和过程开发实现 → P5 供方管理 → P6 过程分析/生产（含26个提问，占比最重） → P7 客户支持/满意度/服务。'
+  },
+};
+
+const quickQuestions = [
+  'ISO 9001 第8章主要内容是什么？',
+  'IATF 16949 有什么特殊要求？',
+  '8D 报告的八个步骤是什么？',
+  '新版 FMEA 七步法怎么用？',
+  'SPC 控制图怎么选？',
+  'APQP 五个阶段分别是什么？',
+  'PPAP 需要提交哪些文件？',
+  'VDA 6.3 评分规则是什么？',
+];
+
+function renderChat() {
+  const html = `
+    <div class="chat-container">
+      <div class="chat-messages" id="chatMessages"></div>
+      <div class="chat-suggestions" id="chatSuggestions"></div>
+      <div class="chat-input-wrap">
+        <input class="chat-input" id="chatInput" placeholder="问我任何质量体系问题..." 
+               onkeydown="if(event.key==='Enter')sendMessage()">
+        <button class="chat-send" onclick="sendMessage()">➤</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('page-chat').innerHTML = html;
+
+  const msgs = document.getElementById('chatMessages');
+  const suggestions = document.getElementById('chatSuggestions');
+
+  if (state.chatHistory.length === 0) {
+    msgs.innerHTML = `
+      <div class="chat-msg bot">
+        <span class="bot-avatar">🤖</span> 你好！我是质量体系 AI 助手。你可以问我：<br>
+        • ISO 9001 / IATF 16949 标准条款解读<br>
+        • 8D / FMEA / SPC / MSA 等质量工具<br>
+        • APQP / PPAP / VDA 6.3 方法论<br>
+        • 审核技巧和不符合项管理<br><br>
+        直接提问，我会尽力解答 👇
+      </div>`;
+  } else {
+    msgs.innerHTML = state.chatHistory.map(m =>
+      `<div class="chat-msg ${m.role}">${m.role==='bot'?'<span class="bot-avatar">🤖</span> ':''}${m.text}</div>`
+    ).join('');
+  }
+
+  suggestions.innerHTML = quickQuestions.map(q =>
+    `<div class="chat-chip" onclick="askQuick('${q}')">${q}</div>`
+  ).join('');
+
+  // Scroll to bottom
+  setTimeout(() => { msgs.scrollTop = msgs.scrollHeight; }, 100);
+}
+
+function askQuick(q) {
+  document.getElementById('chatInput').value = q;
+  sendMessage();
+}
+
+function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  state.chatHistory.push({role:'user', text});
+  renderChatMessage('user', text);
+  saveState();
+
+  // Show typing
+  const msgs = document.getElementById('chatMessages');
+  const typing = document.createElement('div');
+  typing.className = 'chat-typing';
+  typing.innerHTML = '<span></span><span></span><span></span>';
+  typing.id = 'typingIndicator';
+  msgs.appendChild(typing);
+  msgs.scrollTop = msgs.scrollHeight;
+
+  // Simulate AI response
+  setTimeout(() => {
+    typing.remove();
+    const reply = generateReply(text);
+    state.chatHistory.push({role:'bot', text: reply});
+    renderChatMessage('bot', reply);
+    saveState();
+  }, 800 + Math.random() * 1200);
+}
+
+function renderChatMessage(role, text) {
+  const msgs = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = `chat-msg ${role}`;
+  div.innerHTML = (role === 'bot' ? '<span class="bot-avatar">🤖</span> ' : '') + text;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function generateReply(query) {
+  const q = query.toLowerCase();
+
+  // ISO 9001 clauses
+  const isoMatch = q.match(/iso\s*9001.*?第?\s*(\d+)\s*章/);
+  if (isoMatch && knowledgeBase['iso 9001'].clauses[isoMatch[1]]) {
+    const n = isoMatch[1];
+    return `📖 <b>ISO 9001:2015 第${n}章</b><br><br>${knowledgeBase['iso 9001'].clauses[n]}`;
+  }
+
+  if (q.includes('iso 9001') || q.includes('iso9001')) {
+    let reply = `📖 <b>ISO 9001:2015 概述</b><br><br>${knowledgeBase['iso 9001'].intro}<br><br><b>核心章节：</b><br>`;
+    for (const [k,v] of Object.entries(knowledgeBase['iso 9001'].clauses)) {
+      reply += `• <b>第${k}章</b> — ${v.split('：')[0]}<br>`;
+    }
+    return reply;
+  }
+
+  if (q.includes('iatf')) {
+    let reply = `🚗 <b>IATF 16949:2016</b><br><br>${knowledgeBase['iatf'].intro}<br><br><b>核心特殊要求：</b><br>`;
+    knowledgeBase['iatf'].extras.forEach(e => reply += `• ${e}<br>`);
+    return reply;
+  }
+
+  if (q.includes('8d')) {
+    return `🔧 <b>8D 问题解决法</b><br><br>${knowledgeBase['8d'].intro}<br><br>${knowledgeBase['8d'].steps.map(s=>'<b>'+s+'</b>').join('<br>')}`;
+  }
+
+  if (q.includes('fmea') || q.includes('失效模式')) {
+    return `📋 <b>FMEA（新版 AIAG-VDA 七步法）</b><br><br>${knowledgeBase['fmea'].intro}<br><br>${knowledgeBase['fmea'].steps.map(s=>'<b>'+s+'</b>').join('<br>')}`;
+  }
+
+  if (q.includes('spc') || q.includes('统计过程') || q.includes('控制图')) {
+    return `📊 <b>SPC 统计过程控制</b><br><br>${knowledgeBase['spc'].intro}<br><br>${knowledgeBase['spc'].tools.map(t=>'• '+t).join('<br>')}`;
+  }
+
+  if (q.includes('apqp') || q.includes('先期质量')) {
+    return `🚀 <b>APQP 先期产品质量策划</b><br><br>${knowledgeBase['apqp'].intro}<br><br>${knowledgeBase['apqp'].phases.map(p=>'<b>'+p+'</b>').join('<br>')}`;
+  }
+
+  if (q.includes('ppap') || q.includes('生产件批准')) {
+    return `📦 <b>PPAP 生产件批准程序</b><br><br>${knowledgeBase['ppap'].intro}<br><br><b>18项提交要素：</b><br>${knowledgeBase['ppap'].elements}`;
+  }
+
+  if (q.includes('vda 6.3') || q.includes('vda6.3')) {
+    return `🇩🇪 <b>VDA 6.3 过程审核</b><br><br>${knowledgeBase['vda 6.3'].intro}<br><br><b>过程要素：</b><br>${knowledgeBase['vda 6.3'].elements}`;
+  }
+
+  if (q.includes('msa') || q.includes('测量系统')) {
+    return `📏 <b>MSA 测量系统分析</b><br><br>评估测量系统变差的关键指标：<br>• <b>重复性(EV)</b>：同一人、同一量具的多次测量变差<br>• <b>再现性(AV)</b>：不同人使用同一量具的测量变差<br>• <b>GR&R</b>：量具重复性与再现性综合<br>• ≤10% 可接受 | 10%-30% 有条件接受 | >30% 不可接受<br>• 偏倚、线性、稳定性也需评估<br><br>常用方法：均值极差法（Xbar-R）、方差分析法（ANOVA）。`;
+  }
+
+  if (q.includes('审核') || q.includes('audit')) {
+    return `🔍 <b>质量审核要点</b><br><br>• <b>审核类型</b>：体系审核、过程审核（VDA 6.3）、产品审核（VDA 6.5）<br>• <b>审核流程</b>：审核策划 → 首次会议 → 现场审核 → 末次会议 → 审核报告 → 跟踪验证<br>• <b>不符合分级</b>：严重不符合（系统性问题）| 一般不符合（孤立问题）| 改进建议<br>• <b>审核技巧</b>：PDCA思路追踪、三角验证、抽样策略、开放式提问。`;
+  }
+
+  // Fallback
+  const fallbacks = [
+    `好的问题！建议从以下几个维度思考：<br><br>1️⃣ <b>过程方法</b>：识别输入、输出、资源、控制、KPI<br>2️⃣ <b>风险思维</b>：识别风险与机遇，策划应对措施<br>3️⃣ <b>PDCA</b>：Plan → Do → Check → Act 持续改进<br><br>如需深入了解，可以加上标准代号或工具名继续追问 👆`,
+    `这个问题涉及质量体系的核心领域。建议参考：<br>• ISO 9001:2015 相关条款<br>• AIAG 核心工具手册<br>• VDA 标准（如适用）<br><br>你有什么具体场景吗？我可以给出更有针对性的建议 😊`,
+    `从「懂技术的体系人」角度，这里的关键是：<br><br>📌 不仅知道"要做什么"，还要理解"为什么做"和"怎么做才有效"<br>📌 把标准要求转化为可执行的流程<br>📌 用数据驱动决策，避免"为做体系而做体系"<br><br>需要我展开具体某个方面吗？`,
+  ];
+  return fallbacks[Math.floor(Math.random() * fallbacks.length)];
+}
+
+// ========================================
+// KNOWLEDGE BASE
+// ========================================
+function renderKnowledge() {
+  const categories = [
+    {icon:'🏭',cls:'iso',name:'ISO 9001:2015',desc:'质量管理体系 — 要求',action:()=>showClause('ISO 9001:2015',knowledgeBase['iso 9001'].intro + '<br><br>' + Object.entries(knowledgeBase['iso 9001'].clauses).map(([k,v])=>`<b>第${k}章：</b>${v}`).join('<br><br>'))},
+    {icon:'🚗',cls:'iatf',name:'IATF 16949:2016',desc:'汽车行业 QMS 特殊要求',action:()=>showClause('IATF 16949:2016',knowledgeBase['iatf'].intro + '<br><br><b>核心特殊要求：</b><br>' + knowledgeBase['iatf'].extras.map(e=>'• '+e).join('<br>'))},
+    {icon:'🌿',cls:'env',name:'ISO 14001:2015',desc:'环境管理体系',action:()=>showClause('ISO 14001:2015','基于 PDCA 模式：Plan（策划）→ Do（实施）→ Check（检查）→ Act（改进）。核心条款包括组织环境(4)、领导作用(5)、策划(6)、支持(7)、运行(8)、绩效评价(9)、改进(10)。重点关注环境因素识别、合规义务、生命周期视角。')},
+    {icon:'👷',cls:'ohs',name:'ISO 45001:2018',desc:'职业健康安全管理体系',action:()=>showClause('ISO 45001:2018','采用 Annex SL 高阶结构，与 ISO 9001/14001 高度兼容。核心：危险源辨识、风险评价、法律法规要求、员工协商与参与。强调消除危险源、降低 OH&S 风险。')},
+    {icon:'🔧',cls:'iso',name:'8D 问题解决法',desc:'团队导向的系统问题解决',action:()=>showClause('8D',knowledgeBase['8d'].intro+'<br><br>'+knowledgeBase['8d'].steps.map(s=>'<b>'+s+'</b>').join('<br>'))},
+    {icon:'📋',cls:'iso',name:'FMEA（新版七步法）',desc:'AIAG-VDA 失效模式分析',action:()=>showClause('FMEA',knowledgeBase['fmea'].intro+'<br><br>'+knowledgeBase['fmea'].steps.map(s=>'<b>'+s+'</b>').join('<br>'))},
+    {icon:'📊',cls:'iso',name:'SPC 统计过程控制',desc:'控制图与过程能力',action:()=>showClause('SPC',knowledgeBase['spc'].intro+'<br><br>'+knowledgeBase['spc'].tools.map(t=>'• '+t).join('<br>'))},
+    {icon:'🚀',cls:'iso',name:'APQP 先期质量策划',desc:'AIAG 五大阶段',action:()=>showClause('APQP',knowledgeBase['apqp'].intro+'<br><br>'+knowledgeBase['apqp'].phases.map(p=>'<b>'+p+'</b>').join('<br>'))},
+    {icon:'📦',cls:'iatf',name:'PPAP 生产件批准',desc:'18项提交要素',action:()=>showClause('PPAP',knowledgeBase['ppap'].intro+'<br><br><b>18项提交要素：</b><br>'+knowledgeBase['ppap'].elements)},
+    {icon:'🇩🇪',cls:'iatf',name:'VDA 6.3 过程审核',desc:'德国汽车工业过程审核',action:()=>showClause('VDA 6.3',knowledgeBase['vda 6.3'].intro+'<br><br><b>过程要素：</b><br>'+knowledgeBase['vda 6.3'].elements)},
+  ];
+
+  const html = `
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" placeholder="搜索标准、工具、关键词..." oninput="filterKB(this.value)">
+    </div>
+    <div id="kbList">
+      ${categories.map(c => `
+        <div class="kb-item" onclick="(${c.action.toString()})()" data-keywords="${c.name} ${c.desc}">
+          <div class="kb-icon ${c.cls}">${c.icon}</div>
+          <div class="kb-info">
+            <div class="kb-name">${c.name}</div>
+            <div class="kb-desc">${c.desc}</div>
+          </div>
+          <span class="kb-arrow">›</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  document.getElementById('page-knowledge').innerHTML = html;
+}
+
+function filterKB(val) {
+  const q = val.toLowerCase();
+  document.querySelectorAll('#kbList .kb-item').forEach(el => {
+    el.style.display = q ? (el.dataset.keywords.toLowerCase().includes(q) ? '' : 'none') : '';
+  });
+}
+
+// ========================================
+// AUDIT CHECKLIST
+// ========================================
+const defaultAuditChecks = [
+  {id:1, clause:'4.1', question:'组织是否识别并确定了与其宗旨和战略方向相关的外部和内部因素？',done:false},
+  {id:2, clause:'4.2', question:'是否识别了相关方及其对QMS的相关要求？',done:false},
+  {id:3, clause:'5.1', question:'最高管理者是否展现了领导作用和承诺？',done:false},
+  {id:4, clause:'5.2', question:'质量方针是否形成文件并在组织内得到沟通和理解？',done:false},
+  {id:5, clause:'6.1', question:'是否确定了需要应对的风险和机遇？',done:false},
+  {id:6, clause:'6.2', question:'质量目标是否在相关职能、层次上建立并与质量方针一致？',done:false},
+  {id:7, clause:'7.1', question:'是否确定并提供了QMS所需的内外部资源？',done:false},
+  {id:8, clause:'7.2', question:'人员能力是否得到确定、确保并保留成文信息？',done:false},
+  {id:9, clause:'7.5', question:'成文信息是否受控（创建、更新、分发、作废）？',done:false},
+  {id:10, clause:'8.1', question:'是否对产品和服务实现的运行过程进行了策划与控制？',done:false},
+  {id:11, clause:'8.4', question:'外部供方是否按控制类型和程度进行评价、选择和管理？',done:false},
+  {id:12, clause:'8.5', question:'生产和服务提供是否在受控条件下进行？',done:false},
+  {id:13, clause:'8.7', question:'不合格输出的控制是否确保其得到识别和防止非预期使用？',done:false},
+  {id:14, clause:'9.1', question:'是否对QMS绩效进行了监视、测量、分析和评价？',done:false},
+  {id:15, clause:'9.2', question:'内部审核是否按策划间隔进行并报告结果？',done:false},
+  {id:16, clause:'9.3', question:'管理评审是否按策划间隔进行并保留成文信息？',done:false},
+  {id:17, clause:'10.1', question:'是否确定并选择了改进机会并实施必要措施？',done:false},
+  {id:18, clause:'10.2', question:'对不合格是否采取了纠正措施以防止再发生？',done:false},
+];
+
+function renderAudit() {
+  if (state.auditChecks.length === 0) {
+    state.auditChecks = JSON.parse(JSON.stringify(defaultAuditChecks));
+  }
+  const total = state.auditChecks.length;
+  const done = state.auditChecks.filter(c => c.done).length;
+  const pct = Math.round((done / total) * 100);
+
+  const html = `
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">📋 ISO 9001:2015 内审检查表</span>
+        <span style="font-size:13px;font-weight:700;color:var(--primary)">${done}/${total}</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:${pct}%"></div>
+      </div>
+      <div style="text-align:right;font-size:11px;color:var(--text-secondary);margin-top:4px">完成度 ${pct}%</div>
+    </div>
+
+    <div id="auditList">
+      ${state.auditChecks.map(c => `
+        <div class="checklist-item">
+          <div class="check-circle ${c.done ? 'checked' : ''}" onclick="toggleAuditCheck(${c.id})"></div>
+          <div class="check-content">
+            <div class="check-title">${c.question}</div>
+            <div class="check-clause">条款 ${c.clause}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div style="text-align:center;margin-top:12px">
+      <button class="btn btn-outline btn-sm" onclick="resetAudit()">🔄 重置检查表</button>
+    </div>
+  `;
+  document.getElementById('page-audit').innerHTML = html;
+}
+
+function toggleAuditCheck(id) {
+  const item = state.auditChecks.find(c => c.id === id);
+  if (item) { item.done = !item.done; saveState(); }
+  renderAudit();
+}
+
+function resetAudit() {
+  state.auditChecks = JSON.parse(JSON.stringify(defaultAuditChecks));
+  saveState();
+  renderAudit();
+  showToast('检查表已重置');
+}
+
+// ========================================
+// NON-CONFORMANCE
+// ========================================
+function renderNC() {
+  const list = state.ncList || [];
+  const open = list.filter(n => n.status === 'open');
+  const inProgress = list.filter(n => n.status === 'progress');
+  const closed = list.filter(n => n.status === 'closed');
+
+  let html = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div style="font-weight:700;font-size:15px">🔍 不符合项管理</div>
+      <button class="btn btn-primary btn-sm" onclick="showNCForm()">+ 新增 NC</button>
+    </div>
+
+    <div class="card-row" style="margin-bottom:16px">
+      <div class="stat-card kpi-red" onclick="filterNC('open')">
+        <div class="stat-value">${open.length}</div>
+        <div class="stat-label">待处理</div>
+      </div>
+      <div class="stat-card kpi-amber" onclick="filterNC('progress')">
+        <div class="stat-value">${inProgress.length}</div>
+        <div class="stat-label">处理中</div>
+      </div>
+      <div class="stat-card kpi-green" onclick="filterNC('closed')">
+        <div class="stat-value">${closed.length}</div>
+        <div class="stat-label">已关闭</div>
+      </div>
+    </div>
+
+    <div id="ncList">
+      ${renderNCList(list)}
+    </div>
+  `;
+  document.getElementById('page-nc').innerHTML = html;
+}
+
+let ncFilter = 'all';
+function filterNC(status) { ncFilter = status; renderNC(); }
+
+function renderNCList(list) {
+  const filtered = ncFilter === 'all' ? list : list.filter(n => n.status === ncFilter);
+  if (filtered.length === 0) {
+    return `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-text">暂无记录</div></div>`;
+  }
+
+  return filtered.map(n => {
+    const statusTag = n.status === 'open' ? '<span class="tag tag-open">待处理</span>' :
+      n.status === 'progress' ? '<span class="tag tag-progress">处理中</span>' :
+      '<span class="tag tag-closed">已关闭</span>';
+    const borderClass = n.severity === 'critical' ? 'critical' : n.severity === 'major' ? '' : 'minor';
+    const isOverdue = n.status !== 'closed' && calcDays(n.dueDate) < 0;
+    return `
+      <div class="nc-card ${borderClass}">
+        <div class="nc-status">${statusTag}</div>
+        <div class="nc-id">NC-${String(n.id).padStart(3,'0')} | ${n.severity==='critical'?'严重':n.severity==='major'?'主要':'一般'}</div>
+        <div class="nc-title">${n.title}</div>
+        <div class="nc-meta">
+          <span>📅 期限：${n.dueDate}${isOverdue?' <span class="tag tag-overdue">超期</span>':''}</span>
+          <span>👤 ${n.owner}</span>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:6px">
+          ${n.status !== 'closed' ? `<button class="btn btn-outline btn-sm" onclick="updateNCStatus(${n.id},'${n.status==='open'?'progress':'closed'}')">${n.status==='open'?'▶ 开始处理':'✅ 关闭'}</button>` : ''}
+          <button class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger)" onclick="deleteNC(${n.id})">🗑</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+let ncNextId = 1;
+function showNCForm() {
+  const maxId = state.ncList.reduce((m, n) => Math.max(m, n.id), 0);
+  ncNextId = maxId + 1;
+  const html = `
+    <h3>📝 记录不符合项</h3>
+    <div class="form-group">
+      <label class="form-label">ID</label>
+      <div class="form-input" style="background:var(--bg);color:var(--text-secondary)">NC-${String(ncNextId).padStart(3,'0')}</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">严重度</label>
+      <select class="form-select" id="ncSeverity">
+        <option value="major">主要不符合</option>
+        <option value="critical">严重不符合</option>
+        <option value="minor">一般不符合</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">不符合描述</label>
+      <textarea class="form-textarea" id="ncTitle" placeholder="描述不符合事实..."></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">责任人</label>
+      <input class="form-input" id="ncOwner" placeholder="责任人">
+    </div>
+    <div class="form-group">
+      <label class="form-label">要求关闭日期</label>
+      <input class="form-input" type="date" id="ncDueDate">
+    </div>
+    <button class="btn btn-primary btn-block" onclick="addNC()">✓ 提交</button>
+  `;
+  showModal(html);
+  // Set default due date to 30 days from now
+  setTimeout(() => {
+    const d = new Date(); d.setDate(d.getDate()+30);
+    document.getElementById('ncDueDate').value = d.toISOString().split('T')[0];
+  }, 100);
+}
+
+function addNC() {
+  const title = document.getElementById('ncTitle').value.trim();
+  if (!title) { showToast('请填写不符合描述'); return; }
+  state.ncList.unshift({
+    id: ncNextId,
+    severity: document.getElementById('ncSeverity').value,
+    title,
+    owner: document.getElementById('ncOwner').value || '待指定',
+    dueDate: document.getElementById('ncDueDate').value || new Date().toISOString().split('T')[0],
+    status: 'open',
+    createdAt: new Date().toISOString().split('T')[0],
+  });
+  saveState();
+  closeModal();
+  renderNC();
+  ncFilter = 'all';
+  showToast(`NC-${String(ncNextId).padStart(3,'0')} 已记录`);
+}
+
+function updateNCStatus(id, newStatus) {
+  const item = state.ncList.find(n => n.id === id);
+  if (item) { item.status = newStatus; saveState(); renderNC(); showToast('状态已更新'); }
+}
+
+function deleteNC(id) {
+  if (confirm('确认删除此 NC 记录？')) {
+    state.ncList = state.ncList.filter(n => n.id !== id);
+    saveState(); renderNC();
+    showToast('已删除');
+  }
+}
+
+// ===== INIT =====
+loadState();
+renderDashboard();
+</script>
+</body>
+</html>
