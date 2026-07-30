@@ -25,7 +25,7 @@
 
 ### 线上访问
 
-👉 **[https://你的用户名.github.io/qms-copilot](https://你的用户名.github.io/qms-copilot)**
+👉 **[https://GANWEN-H.github.io/qms-copilot](https://GANWEN-H.github.io/qms-copilot)**
 
 ## 🛠 本地运行
 
