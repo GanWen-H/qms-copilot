@@ -398,6 +398,14 @@ body{
 </div>
 
 <script>
+// ===== CONFIG =====
+// 部署到 Vercel 后会自动使用同域名的 /api/chat
+// 本地开发时可改为 'http://localhost:8899/api/chat'
+const API_CONFIG = {
+  chatEndpoint: '/api/chat', // 同域部署无需修改
+  enabled: true, // 设为 false 可强制使用本地知识库
+};
+
 // ===== APP STATE =====
 const state = {
   activeTab: 'dashboard',
@@ -405,6 +413,7 @@ const state = {
   ncList: [],
   auditChecks: [],
   chatHistory: [],
+  aiOnline: null, // null=未知, true=AI在线, false=本地知识库
 };
 
 // Load from localStorage
@@ -681,10 +690,17 @@ const quickQuestions = [
 ];
 
 function renderChat() {
+  const aiStatus = state.aiOnline === true
+    ? '<span style="color:var(--success);font-size:11px">● AI 在线 (DeepSeek)</span>'
+    : state.aiOnline === false
+      ? '<span style="color:var(--warning);font-size:11px">● 本地知识库模式</span>'
+      : '';
+
   const html = `
     <div class="chat-container">
       <div class="chat-messages" id="chatMessages"></div>
       <div class="chat-suggestions" id="chatSuggestions"></div>
+      <div style="text-align:center;margin:4px 0">${aiStatus}</div>
       <div class="chat-input-wrap">
         <input class="chat-input" id="chatInput" placeholder="问我任何质量体系问题..." 
                onkeydown="if(event.key==='Enter')sendMessage()">
@@ -726,7 +742,7 @@ function askQuick(q) {
   sendMessage();
 }
 
-function sendMessage() {
+async function sendMessage() {
   const input = document.getElementById('chatInput');
   const text = input.value.trim();
   if (!text) return;
@@ -745,21 +761,48 @@ function sendMessage() {
   msgs.appendChild(typing);
   msgs.scrollTop = msgs.scrollHeight;
 
-  // Simulate AI response
-  setTimeout(() => {
-    typing.remove();
-    const reply = generateReply(text);
-    state.chatHistory.push({role:'bot', text: reply});
-    renderChatMessage('bot', reply);
-    saveState();
-  }, 800 + Math.random() * 1200);
+  let reply = null;
+  let usedAI = false;
+
+  // 优先尝试真实 AI
+  if (API_CONFIG.enabled) {
+    try {
+      const messages = state.chatHistory.map(m => ({ role: m.role, content: m.text }));
+      const res = await fetch(API_CONFIG.chatEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        reply = data.reply;
+        usedAI = true;
+      }
+    } catch (e) {
+      console.log('AI API 不可用，使用本地知识库:', e.message);
+    }
+  }
+
+  // 兜底：本地知识库
+  if (!reply) {
+    reply = generateReply(text);
+    usedAI = false;
+  }
+
+  state.aiOnline = usedAI;
+  typing.remove();
+  state.chatHistory.push({role: 'bot', text: reply});
+  renderChatMessage('bot', reply, usedAI);
+  saveState();
 }
 
-function renderChatMessage(role, text) {
+function renderChatMessage(role, text, isRealAI) {
   const msgs = document.getElementById('chatMessages');
   const div = document.createElement('div');
   div.className = `chat-msg ${role}`;
-  div.innerHTML = (role === 'bot' ? '<span class="bot-avatar">🤖</span> ' : '') + text;
+  const badge = isRealAI ? ' <span style="font-size:10px;opacity:0.5">🧠 AI</span>' : '';
+  div.innerHTML = (role === 'bot' ? '<span class="bot-avatar">🤖</span> ' : '') + text + badge;
   msgs.appendChild(div);
   msgs.scrollTop = msgs.scrollHeight;
 }
